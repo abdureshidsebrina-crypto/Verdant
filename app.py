@@ -1,13 +1,17 @@
 import io, json, os
+import gdown
 from flask import Flask, render_template, request
 import numpy as np
 from PIL import Image
 import tensorflow as tf
 from tensorflow.keras.applications.mobilenet_v2 import preprocess_input
-
 app = Flask(__name__)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODELS_DIR = os.path.join(BASE_DIR, "models")
+os.makedirs(MODELS_DIR, exist_ok=True)
+species_path = os.path.join(MODELS_DIR, "species_best.keras")
+if not os.path.exists(species_path):
+    gdown.download("https://drive.google.com/uc?id=10yWnxTbM4E-K6nI-0_vCpGKq3B8S5eNM", species_path, quiet=False)
 
 species_model = tf.keras.models.load_model(os.path.join(MODELS_DIR, "species_best.keras"))
 health_model = tf.keras.models.load_model(os.path.join(MODELS_DIR, "health_best.keras"))
