@@ -37,14 +37,14 @@ def top_predictions(probs, labels, k=3):
 @app.route("/", methods=["GET", "POST"])
 def index():
     result, error = None, None
-    if request.method == "POST":
-                file = request.files.get("image") or request.files.get("leaf") or request.files.get("file")
-
+        if request.method == "POST":
+        file = request.files.get("image") or request.files.get("leaf") or request.files.get("file")
         if not file or not file.filename:
-            error = "Please upload a leaf image first."
+            error = "Please upload a leaf image first"
         else:
             try:
                 x = prepare_image(file)
+
                 result = {
                     "species_top": top_predictions(species_model.predict(x, verbose=0)[0], species_labels, k=3),
                     "health_top": top_predictions(health_model.predict(x, verbose=0)[0], health_labels, k=3),
