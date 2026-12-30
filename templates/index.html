@@ -1,13 +1,394 @@
-<!doctype html>
-<html><head><meta charset="utf-8"><title>Plantiq</title></head>
-<body><h1>Plantiq</h1>
-<form method="post" enctype="multipart/form-data">
-  <input type="file" name="leaf" accept="image/*" required />
-  <button type="submit">Analyze</button>
-</form>
-{% if error %}<p style="color:#b00020">{{ error }}</p>{% endif %}
-{% if result %}
-  <h2>Species</h2><ul>{% for item in result.species_top %}<li>{{ item.label }} — {{ item.confidence }}%</li>{% endfor %}</ul>
-  <h2>Health (Top 3)</h2><ul>{% for item in result.health_top %}<li>{{ item.label }} — {{ item.confidence }}%</li>{% endfor %}</ul>
-{% endif %}
-</body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Verdant — Leaf Diagnostics</title>
+  <style>
+    :root {
+      --bg: #f2f8f7;
+      --surface: #ffffff;
+      --ink: #0f292e;
+      --muted: #4b6b70;
+      --teal-dark: #0b4f5c;
+      --teal: #0f766e;
+      --green: #16a34a;
+      --mint: #d9f2ec;
+      --border: #cfe3e0;
+      --danger-bg: #fef2f2;
+      --danger-border: #fecaca;
+      --danger-text: #991b1b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+    }
+
+    /* Blue-green top header bar */
+    .topbar {
+      background: linear-gradient(120deg, var(--teal-dark) 0%, var(--teal) 58%, #15803d 100%);
+      color: #fff;
+      padding: 18px 20px;
+      border-bottom: 3px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .topbar-inner {
+      max-width: 1040px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-mark {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.18);
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 1.45rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-sub {
+      margin: 0;
+      font-size: 0.88rem;
+      opacity: 0.9;
+    }
+
+    .pill {
+      font-size: 0.8rem;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      white-space: nowrap;
+    }
+
+    .container {
+      max-width: 1040px;
+      margin: 24px auto 48px;
+      padding: 0 18px;
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 820px) {
+      .container { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: 0 8px 24px rgba(11, 79, 92, 0.06);
+    }
+
+    .card h2 {
+      margin: 0 0 8px;
+      font-size: 1.15rem;
+      color: var(--teal-dark);
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 0.92rem;
+      margin: 0 0 16px;
+    }
+
+    .dropzone {
+      border: 2px dashed #5fa8a3;
+      background: #f6fbfa;
+      border-radius: 14px;
+      padding: 22px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--teal);
+      background: var(--mint);
+    }
+
+    .dropzone input[type="file"] {
+      display: none;
+    }
+
+    .preview-wrap {
+      margin-top: 14px;
+      display: none;
+      text-align: center;
+    }
+
+    .preview-wrap img {
+      max-width: 100%;
+      max-height: 240px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      object-fit: contain;
+      background: #eef6f5;
+    }
+
+    .btn {
+      margin-top: 16px;
+      width: 100%;
+      border: 0;
+      border-radius: 12px;
+      padding: 13px 18px;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #fff;
+      background: linear-gradient(90deg, var(--teal-dark), var(--teal));
+      cursor: pointer;
+    }
+
+    .btn:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+
+    .status-note {
+      margin-top: 10px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      min-height: 1.2em;
+    }
+
+    .alert-error {
+      margin-top: 16px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      color: var(--danger-text);
+      font-size: 0.94rem;
+    }
+
+    .result-grid {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 560px) {
+      .result-grid { grid-template-columns: 1fr; }
+    }
+
+    .metric {
+      border: 1px solid var(--border);
+      background: #f8fcfb;
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .metric-label {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .metric-value {
+      margin-top: 4px;
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--teal-dark);
+      word-break: break-word;
+    }
+
+    .raw-box {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: #f2f8f7;
+      border: 1px solid var(--border);
+      font-size: 0.88rem;
+      white-space: pre-wrap;
+    }
+
+    .side-list {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--ink);
+      font-size: 0.92rem;
+    }
+
+    .side-list li { margin-bottom: 10px; }
+
+    .checklist {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: grid;
+      gap: 8px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.84rem;
+      padding: 0 18px 28px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">V</div>
+        <div>
+          <h1 class="brand-title">Verdant</h1>
+          <p class="brand-sub">Dual-Model Leaf Species &amp; Health Classifier</p>
+        </div>
+      </div>
+      <div class="pill">Keras Inference • Flask Web App</div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <h2>Analyze a Leaf Photo</h2>
+      <p class="muted">
+        Upload a clear leaf image. Verdant runs two trained models—one for species and one for health status.
+      </p>
+
+      <form id="analyze-form" method="POST" enctype="multipart/form-data">
+        <label class="dropzone" id="dropzone" for="image-input">
+          <strong>Tap to choose a leaf image</strong>
+          <div class="muted" style="margin: 6px 0 0;">JPG, PNG, or WEBP • Best with one leaf centered</div>
+          <input id="image-input" type="file" name="image" accept="image/*" required />
+        </label>
+
+        <div class="preview-wrap" id="preview-wrap">
+          <img id="preview-img" alt="Selected leaf preview" />
+        </div>
+
+        <button class="btn" id="submit-btn" type="submit">Analyze Leaf</button>
+        <div class="status-note" id="status-note"></div>
+      </form>
+
+      {% if error %}
+        <div class="alert-error">
+          <strong>Could not complete analysis:</strong> {{ error }}
+        </div>
+      {% endif %}
+
+      {% if result %}
+        <div class="result-grid">
+          <div class="metric">
+            <div class="metric-label">Species Prediction</div>
+            <div class="metric-value">{{ result.species if result.species is defined else result }}</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Health Prediction</div>
+            <div class="metric-value">{{ result.health if result.health is defined else "Included in output" }}</div>
+          </div>
+        </div>
+        {% if result is mapping %}
+          <div class="raw-box">{{ result }}</div>
+        {% endif %}
+      {% endif %}
+    </section>
+
+    <aside class="card">
+      <h2>Pipeline &amp; Field Notes</h2>
+      <p class="muted">How Verdant turns a raw photo into a prediction:</p>
+      <ol class="side-list">
+        <li><strong>Preprocessing:</strong> Converts uploads to RGB and resizes to the model's expected input shape.</li>
+        <li><strong>Species Model:</strong> Evaluates <code>species_best.keras</code> against <code>species_labels.json</code>.</li>
+        <li><strong>Health Model:</strong> Evaluates <code>health_best.keras</code> against <code>health_labels.json</code>.</li>
+      </ol>
+
+      <div class="checklist">
+        <div><strong>Lighting tip:</strong> Even daylight beats harsh flash shadows.</div>
+        <div><strong>Framing tip:</strong> Fill most of the frame with a single leaf.</div>
+        <div><strong>Academic note:</strong> Training ran offline in Colab; this server handles inference.</div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="footer">
+    Verdant • Supervised Deep Learning Demo (Transfer Learning + Flask Deployment)
+  </footer>
+
+  <script>
+    const input = document.getElementById("image-input");
+    const dropzone = document.getElementById("dropzone");
+    const previewWrap = document.getElementById("preview-wrap");
+    const previewImg = document.getElementById("preview-img");
+    const form = document.getElementById("analyze-form");
+    const btn = document.getElementById("submit-btn");
+    const note = document.getElementById("status-note");
+
+    function showPreview(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        previewImg.src = e.target.result;
+        previewWrap.style.display = "block";
+      };
+      reader.readAsDataURL(file);
+      note.textContent = `Selected: ${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)`;
+    }
+
+    input.addEventListener("change", () => showPreview(input.files[0]));
+
+    ["dragenter", "dragover"].forEach((ev) => {
+      dropzone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        dropzone.classList.add("dragover");
+      });
+    });
+
+    ["dragleave", "drop"].forEach((ev) => {
+      dropzone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("dragover");
+      });
+    });
+
+    dropzone.addEventListener("drop", (e) => {
+      const files = e.dataTransfer.files;
+      if (files && files.length) {
+        input.files = files;
+        showPreview(files[0]);
+      }
+    });
+
+    form.addEventListener("submit", () => {
+      btn.disabled = true;
+      btn.textContent = "Running models...";
+      note.textContent = "Uploading image and running TensorFlow inference. First run on free hosting can take up to a minute.";
+    });
+  </script>
+</body>
+</html>
+
