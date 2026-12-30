@@ -38,7 +38,8 @@ def top_predictions(probs, labels, k=3):
 def index():
     result, error = None, None
     if request.method == "POST":
-        file = request.files.get("leaf")
+                file = request.files.get("image") or request.files.get("leaf") or request.files.get("file")
+
         if not file or not file.filename:
             error = "Please upload a leaf image first."
         else:
