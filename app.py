@@ -14,6 +14,10 @@ if not os.path.exists(species_path):
     gdown.download("https://drive.google.com/uc?id=10yWnxTbM4E-K6nI-0_vCpGKq3B8S5eNM", species_path, quiet=False)
 
 species_model = tf.keras.models.load_model(os.path.join(MODELS_DIR, "species_best.keras"))
+health_path = os.path.join(MODELS_DIR, "health_best.keras")
+if not os.path.exists(health_path):
+    gdown.download("https://drive.google.com/uc?id=1LESoMs8Jb7RYcWa9ESpyOGWihKdN3Rfi", health_path, quiet=False)
+
 health_model = tf.keras.models.load_model(os.path.join(MODELS_DIR, "health_best.keras"))
 
 with open(os.path.join(MODELS_DIR, "species_labels.json"), "r", encoding="utf-8") as f:
