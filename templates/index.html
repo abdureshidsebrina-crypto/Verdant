@@ -105,6 +105,9 @@
       border-radius: 16px;
       padding: 22px;
       box-shadow: 0 8px 24px rgba(11, 79, 92, 0.06);
+      min-width: 0;
+      max-width: 100%;
+
     }
 
     .card h2 {
@@ -127,7 +130,9 @@
       text-align: center;
       cursor: pointer;
       transition: border-color 0.15s ease, background 0.15s ease;
-    }
+      min-width: 0;
+      max-width: 100%;
+     }
 
     .dropzone:hover, .dropzone.dragover {
       border-color: var(--teal);
